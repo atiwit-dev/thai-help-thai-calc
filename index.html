@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#dbeafe" />
+<title>ไทยช่วยไทย พลัส 60/40 — เครื่องคำนวณ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* ============ Reset ============ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --blue-50:  #eff6ff;
+    --blue-100: #dbeafe;
+    --blue-200: #bfdbfe;
+    --blue-300: #93c5fd;
+    --blue-400: #60a5fa;
+    --blue-500: #3b82f6;
+    --blue-600: #2563eb;
+    --blue-700: #1d4ed8;
+    --blue-800: #1e40af;
+    --blue-900: #1e3a8a;
+    --sky-300:  #7dd3fc;
+    --sky-400:  #38bdf8;
+    --indigo-500: #6366f1;
+    --ink:      #0f172a;
+    --ink-2:    #334155;
+    --ink-3:    #64748b;
+    --ink-4:    #94a3b8;
+    --white-glass:  rgba(255, 255, 255, 0.7);
+    --white-glass2: rgba(255, 255, 255, 0.55);
+
+    --shadow-sm: 0 2px 8px rgba(30, 64, 175, 0.06);
+    --shadow-md: 0 10px 30px rgba(30, 64, 175, 0.08), 0 2px 6px rgba(30, 64, 175, 0.04);
+    --shadow-lg: 0 24px 60px rgba(30, 64, 175, 0.14), 0 8px 20px rgba(30, 64, 175, 0.06);
+    --shadow-blue: 0 12px 28px rgba(37, 99, 235, 0.32);
+  }
+
+  body {
+    font-family: 'Prompt', system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background: #f0f6ff;
+  }
+
+  /* ============ Aurora Background ============ */
+  .bg {
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    background:
+      radial-gradient(1100px 800px at 8% 0%,   #dbeafe 0%, transparent 60%),
+      radial-gradient(1000px 800px at 95% 15%, #e0f2fe 0%, transparent 55%),
+      radial-gradient(900px 800px at 50% 105%, #eff6ff 0%, transparent 60%),
+      linear-gradient(180deg, #f5faff 0%, #e6f0ff 100%);
+  }
+  .aurora {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(100px);
+    opacity: 0.55;
+    animation: float 24s ease-in-out infinite;
+    will-change: transform;
+  }
+  .blob.b1 { width: 460px; height: 460px; background: #93c5fd; top: -160px; left: -160px; }
+  .blob.b2 { width: 500px; height: 500px; background: #bae6fd; bottom: -180px; right: -180px; animation-delay: -8s; animation-duration: 28s; }
+  .blob.b3 { width: 360px; height: 360px; background: #c7d2fe; top: 35%; right: 8%;  animation-delay: -14s; animation-duration: 32s; opacity: 0.4; }
+  .blob.b4 { width: 320px; height: 320px; background: #a5f3fc; top: 60%; left: 10%;  animation-delay: -20s; animation-duration: 36s; opacity: 0.35; }
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33%      { transform: translate(50px, -40px) scale(1.08); }
+    66%      { transform: translate(-40px, 50px) scale(0.95); }
+  }
+
+  /* Grain noise overlay */
+  .noise {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.025;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ============ Layout ============ */
+  .shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 18px 60px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Glass primitive */
+  .glass {
+    background: var(--white-glass);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 24px;
+    box-shadow: var(--shadow-md);
+    position: relative;
+  }
+  .glass.lift { transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+  .glass.lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+
+  /* ============ Top Nav ============ */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--blue-900);
+  }
+  .brand .logo-img {
+    height: 36px;
+    width: auto;
+    display: block;
+    filter: drop-shadow(0 2px 4px rgba(30, 64, 175, 0.12));
+  }
+  .brand .txt small {
+    font-size: 10.5px;
+    color: var(--ink-3);
+    font-weight: 500;
+    display: block;
+    margin-top: -2px;
+    letter-spacing: 0.3px;
+  }
+  .brand .txt strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--blue-900);
+    display: block;
+    line-height: 1;
+  }
+  @media (max-width: 480px) {
+    .brand .txt { display: none; }
+    .brand .logo-img { height: 32px; }
+  }
+  .nav-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue-700);
+    background: #fff;
+    border: 1px solid var(--blue-100);
+    padding: 8px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: var(--shadow-sm);
+  }
+  .nav-cta:hover {
+    background: var(--blue-50);
+    border-color: var(--blue-200);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.12);
+  }
+  .nav-cta .coffee { font-size: 14px; }
+
+  /* ============ Hero / Header ============ */
+  .hero {
+    padding: 36px 26px 32px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    top: -50%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(96, 165, 250, 0.18) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hero > * { position: relative; z-index: 1; }
+
+  .hero .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--blue-50);
+    color: var(--blue-700);
+    border: 1px solid var(--blue-200);
+    letter-spacing: 0.5px;
+    margin-bottom: 14px;
+  }
+  .hero .badge .ping {
+    position: relative;
+    width: 6px; height: 6px;
+  }
+  .hero .badge .ping::before,
+  .hero .badge .ping::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--blue-500);
+  }
+  .hero .badge .ping::after {
+    animation: ping 1.6s ease-out infinite;
+    opacity: 0.6;
+  }
+  @keyframes ping {
+    0%   { transform: scale(1);   opacity: 0.6; }
+    100% { transform: scale(2.4); opacity: 0;   }
+  }
+
+  .hero .logo-hero {
+    width: clamp(240px, 50vw, 380px);
+    height: auto;
+    margin: 0 auto 14px;
+    display: block;
+    filter: drop-shadow(0 6px 18px rgba(30, 64, 175, 0.18));
+    animation: logoFloat 6s ease-in-out infinite;
+  }
+  @keyframes logoFloat {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+  }
+  .hero h1 {
+    font-size: clamp(16px, 2.8vw, 20px);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-2);
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+  .hero h1 .pill {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--blue-500), var(--blue-700));
+    color: #fff;
+    padding: 3px 10px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 0.95em;
+    letter-spacing: 0.3px;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+  }
+  .hero p.sub {
+    font-size: clamp(13px, 2.5vw, 15px);
+    color: var(--ink-3);
+    max-width: 520px;
+    margin: 0 auto;
+    line-height: 1.55;
+  }
+
+  .hero .stats {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+  }
+  .hero .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .hero .stat .v {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--blue-700);
+    letter-spacing: -0.5px;
+  }
+  .hero .stat .l {
+    font-size: 11px;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+  .hero .stat + .stat {
+    border-left: 1px solid var(--blue-100);
+    padding-left: 28px;
+  }
+
+  /* ============ Main Grid (Desktop split) ============ */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  @media (min-width: 980px) {
+    .main-grid {
+      grid-template-columns: 1.35fr 1fr;
+      align-items: start;
+    }
+    .main-grid > .col-right {
+      position: sticky;
+      top: 18px;
+    }
+  }
+  .main-grid .col-left,
+  .main-grid .col-right {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* ============ Calculator Card ============ */
+  .calc { padding: 26px 24px; }
+  .calc .head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; flex-wrap: wrap; gap: 8px;
+  }
+  .calc .head .ttl {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 16px; font-weight: 700; color: var(--ink);
+  }
+  .calc .head .ttl .ico {
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--blue-100), var(--blue-50));
+    display: grid; place-items: center;
+    font-size: 16px;
+  }
+  .calc .head .pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--blue-700);
+    background: var(--blue-50);
+    border: 1px solid var(--blue-100);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 500;
+    color: var(--ink-2);
+    margin-bottom: 10px;
+  }
+  .label .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--blue-500);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  }
+
+  .input-row {
+    position: relative;
+    display: flex; align-items: center;
+    background: #fff;
+    border: 1.5px solid var(--blue-100);
+    border-radius: 18px;
+    padding: 4px;
+    transition: all 0.25s ease;
+    overflow: hidden;
+  }
+  .input-row::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(96, 165, 250, 0.08), transparent);
+    transform: translateX(-100%);
+    pointer-events: none;
+  }
+  .input-row:focus-within {
+    border-color: var(--blue-400);
+    box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.18);
+  }
+  .input-row:focus-within::after { animation: sweep 1.2s ease-out; }
+  @keyframes sweep {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  .input-row .currency {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--blue-500);
+    padding: 0 12px 0 16px;
+    user-select: none;
+  }
+  #price {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: clamp(26px, 6vw, 34px);
+    font-weight: 800;
+    padding: 14px 4px;
+    width: 100%;
+    -moz-appearance: textfield;
+    letter-spacing: -0.5px;
+  }
+  #price::-webkit-outer-spin-button,
+  #price::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  #price::placeholder { color: #cbd5e1; font-weight: 600; }
+  .input-row .unit {
+    font-size: 14px; font-weight: 500;
+    color: var(--ink-3);
+    padding: 0 16px 0 4px;
+  }
+  .clear-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--ink-4);
+    padding: 6px;
+    font-size: 18px;
+    line-height: 1;
+    border-radius: 8px;
+    transition: all 0.15s ease;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .clear-btn.show { opacity: 1; pointer-events: auto; }
+  .clear-btn:hover { background: var(--blue-50); color: var(--blue-600); }
+
+  /* Quick chips */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .chip {
+    flex: 1 1 auto;
+    min-width: 70px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue-700);
+    background: #fff;
+    border: 1px solid var(--blue-100);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                background 0.4s ease,
+                border-color 0.4s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .chip:hover {
+    background: var(--blue-50);
+    border-color: var(--blue-200);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.10);
+  }
+  .chip:active { transform: translateY(0); transition-duration: 0.15s; }
+  .chip.featured {
+    background: linear-gradient(135deg, var(--blue-500), var(--blue-700));
+    border-color: var(--blue-700);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+  }
+  .chip.featured::before {
+    content: "";
+    position: absolute;
+    top: 0; left: -100%;
+    width: 60%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    animation: shimmer 3s ease-in-out infinite;
+    animation-delay: 1s;
+  }
+  @keyframes shimmer {
+    0%, 100% { left: -100%; }
+    50%      { left: 110%; }
+  }
+  .chip.featured:hover {
+    background: linear-gradient(135deg, var(--blue-600), var(--blue-800));
+    box-shadow: 0 8px 18px rgba(37, 99, 235, 0.32);
+    transform: translateY(-1px);
+  }
+
+  /* ============ Results ============ */
+  .results {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .result-card {
+    padding: 22px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .result-card:hover { transform: translateY(-2px); }
+  .result-card.gov:hover {
+    box-shadow: 0 18px 36px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .result-card.you {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid var(--blue-100);
+  }
+  .result-card.gov {
+    background: linear-gradient(135deg, var(--blue-600) 0%, var(--blue-700) 60%, var(--indigo-500) 100%);
+    border: 1px solid var(--blue-700);
+    color: #fff;
+    box-shadow: var(--shadow-blue), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .result-card.gov::before {
+    content: "";
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 70%);
+    pointer-events: none;
+  }
+  .result-card .icon {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border-radius: 11px;
+    margin-bottom: 12px;
+    font-size: 18px;
+  }
+  .result-card.you .icon { background: var(--blue-50); border: 1px solid var(--blue-100); }
+  .result-card.gov .icon { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); }
+
+  .result-card .tag {
+    font-size: 12px; font-weight: 500;
+    margin-bottom: 4px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .result-card.you .tag { color: var(--ink-3); }
+  .result-card.gov .tag { color: rgba(255,255,255,0.85); }
+  .result-card .pct {
+    display: inline-block;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 7px; border-radius: 6px;
+  }
+  .result-card.you .pct { background: var(--blue-50); color: var(--blue-700); }
+  .result-card.gov .pct { background: rgba(255,255,255,0.25); color: #fff; }
+
+  .result-card .amount {
+    font-size: clamp(24px, 5vw, 32px);
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    line-height: 1.1;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .result-card.you .amount { color: var(--ink); }
+  .result-card.gov .amount { color: #fff; }
+  .result-card .baht {
+    font-size: 13px; font-weight: 500;
+    margin-left: 3px;
+  }
+  .result-card.you .baht { color: var(--ink-3); }
+  .result-card.gov .baht { color: rgba(255,255,255,0.75); }
+
+  /* Total bar */
+  .total {
+    padding: 16px 22px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px;
+  }
+  .total .col { display: flex; flex-direction: column; gap: 2px; }
+  .total .label-small { font-size: 11.5px; color: var(--ink-3); font-weight: 500; letter-spacing: 0.2px; }
+  .total .total-amt {
+    font-size: 20px; font-weight: 700; letter-spacing: -0.5px; color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .total .save .total-amt { color: var(--blue-600); }
+  .total .save .total-amt::before {
+    content: "−";
+    margin-right: 2px;
+    color: var(--blue-500);
+  }
+
+  /* Progress */
+  .progress-wrap { padding: 18px 22px 20px; }
+  .progress-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 10px; flex-wrap: wrap; gap: 4px;
+  }
+  .progress-head .ttl { font-size: 13px; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+  .progress-head .ttl .ico { font-size: 14px; }
+  .progress-head .meta {
+    font-size: 12px; color: var(--ink-3); font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .progress-head .meta strong { color: var(--blue-600); font-weight: 700; }
+
+  .progress {
+    height: 12px;
+    background: var(--blue-50);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--blue-100);
+  }
+  .progress .bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--sky-400) 0%, var(--blue-500) 50%, var(--blue-700) 100%);
+    border-radius: 999px;
+    transition: width 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .progress .bar::after {
+    content: "";
+    position: absolute;
+    top: 0; left: -50%;
+    width: 50%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    animation: barShine 2.5s ease-in-out infinite;
+  }
+  @keyframes barShine {
+    0%   { left: -50%; }
+    100% { left: 150%; }
+  }
+  .progress.capped .bar {
+    background: linear-gradient(90deg, var(--blue-600), var(--blue-800));
+  }
+  .progress.capped .bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      45deg,
+      transparent, transparent 6px,
+      rgba(255,255,255,0.2) 6px, rgba(255,255,255,0.2) 12px
+    );
+  }
+
+  /* Alert */
+  .alert {
+    margin-top: 14px;
+    padding: 0 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    display: flex; align-items: flex-start; gap: 10px;
+    opacity: 0; max-height: 0; overflow: hidden;
+    transition: opacity 0.3s, max-height 0.3s, margin-top 0.3s, padding 0.3s;
+  }
+  .alert.show { opacity: 1; max-height: 200px; padding: 12px 14px; }
+  .alert.warn { background: rgba(219, 234, 254, 0.7); border: 1px solid var(--blue-200); color: var(--blue-800); }
+  .alert.info { background: rgba(224, 242, 254, 0.6); border: 1px solid #bae6fd; color: #0c4a6e; }
+  .alert .ic { font-size: 16px; line-height: 1.4; flex-shrink: 0; }
+
+  /* ============ Info Card ============ */
+  .info { padding: 22px 24px; }
+  .info h3 {
+    font-size: 15px; font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .info h3 .bar {
+    width: 4px; height: 18px;
+    background: linear-gradient(180deg, var(--blue-400), var(--blue-700));
+    border-radius: 2px;
+  }
+  .info ul { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .info li {
+    display: flex; gap: 12px; align-items: flex-start;
+    font-size: 13.5px; line-height: 1.55; color: var(--ink-2);
+  }
+  .info li .num {
+    flex-shrink: 0;
+    width: 24px; height: 24px;
+    border-radius: 8px;
+    background: var(--blue-50);
+    color: var(--blue-700);
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 700;
+    border: 1px solid var(--blue-100);
+    margin-top: 1px;
+  }
+  .info li.star .num {
+    background: linear-gradient(135deg, var(--blue-500), var(--blue-700));
+    color: #fff;
+    border-color: var(--blue-700);
+    box-shadow: var(--shadow-blue);
+  }
+  .info li strong { color: var(--ink); font-weight: 600; }
+
+  /* ============ Donate Card ============ */
+  .donate {
+    padding: 26px 24px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.85), rgba(239, 246, 255, 0.75));
+    overflow: hidden;
+  }
+  .donate::before {
+    content: "";
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(96, 165, 250, 0.18), transparent 70%);
+    pointer-events: none;
+  }
+  .donate-head {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+  .donate-head .avatar {
+    width: 48px; height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b, #d97706);
+    display: grid; place-items: center;
+    font-size: 24px;
+    box-shadow: 0 8px 18px rgba(245, 158, 11, 0.35);
+    animation: bounce 3s ease-in-out infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-3px); }
+  }
+  .donate-head .meta { flex: 1; }
+  .donate-head .meta h4 {
+    font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.2;
+  }
+  .donate-head .meta p {
+    font-size: 12px; color: var(--ink-3); margin-top: 2px;
+  }
+
+  .donate-body {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 16px;
+    align-items: center;
+    position: relative;
+  }
+  .qr-tile {
+    width: 130px; height: 130px;
+    border-radius: 16px;
+    background: #fff;
+    padding: 6px;
+    border: 1px solid var(--blue-100);
+    box-shadow: var(--shadow-md);
+    cursor: zoom-in;
+    position: relative;
+    transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .qr-tile:hover {
+    transform: scale(1.025);
+    box-shadow: var(--shadow-lg);
+  }
+  .qr-tile img { width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
+  .qr-tile .zoom-ic {
+    position: absolute;
+    bottom: 6px; right: 6px;
+    width: 24px; height: 24px;
+    background: var(--blue-600);
+    color: #fff;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 12px;
+    box-shadow: var(--shadow-blue);
+  }
+
+  .donate-msg p {
+    font-size: 13px;
+    color: var(--ink-2);
+    line-height: 1.6;
+    margin-bottom: 10px;
+  }
+  .donate-msg p strong { color: var(--blue-700); }
+  .open-qr-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: inherit;
+    font-size: 13px; font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, var(--blue-500), var(--blue-700));
+    border: none;
+    padding: 9px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                background 0.4s ease;
+    box-shadow: var(--shadow-blue);
+  }
+  .open-qr-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 24px rgba(37, 99, 235, 0.3);
+    background: linear-gradient(135deg, var(--blue-600), var(--blue-800));
+  }
+  .open-qr-btn:active { transform: translateY(0); transition-duration: 0.12s; }
+
+  /* Coffee amounts */
+  .coffee-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .coffee-chip {
+    background: rgba(255,255,255,0.7);
+    border: 1px solid var(--blue-100);
+    color: var(--blue-700);
+    padding: 10px 8px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+                background 0.4s ease,
+                border-color 0.4s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .coffee-chip:hover {
+    background: #fff;
+    border-color: var(--blue-200);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(59, 130, 246, 0.10);
+  }
+  .coffee-chip:active { transform: translateY(0); transition-duration: 0.15s; }
+  .coffee-chip .em { font-size: 16px; line-height: 1; }
+  .coffee-chip .amt { font-size: 11px; color: var(--ink-3); font-weight: 500; }
+
+  /* ============ Footer ============ */
+  .footer {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--ink-3);
+    padding: 12px 0 0;
+    line-height: 1.7;
+  }
+  .footer a { color: var(--blue-600); text-decoration: none; font-weight: 500; }
+  .footer a:hover { text-decoration: underline; }
+
+  /* ============ QR Modal ============ */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .modal.show { display: flex; opacity: 1; }
+  .modal-card {
+    background: #fff;
+    border-radius: 24px;
+    padding: 28px;
+    max-width: 380px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.25), 0 0 0 1px rgba(255,255,255,0.5);
+    transform: scale(0.92) translateY(20px);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+  }
+  .modal.show .modal-card { transform: scale(1) translateY(0); }
+  .modal-close {
+    position: absolute;
+    top: 14px; right: 14px;
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    border: none;
+    background: var(--blue-50);
+    color: var(--blue-700);
+    font-size: 18px;
+    cursor: pointer;
+    display: grid; place-items: center;
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), background 0.4s ease;
+  }
+  .modal-close:hover { background: var(--blue-100); transform: rotate(45deg); }
+  .modal h3 {
+    font-size: 17px; font-weight: 700; color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .modal p.muted { font-size: 12px; color: var(--ink-3); margin-bottom: 18px; }
+  .modal-qr {
+    width: 100%; max-width: 280px;
+    margin: 0 auto 18px;
+    aspect-ratio: 1;
+    background: #fff;
+    border-radius: 18px;
+    padding: 10px;
+    border: 1px solid var(--blue-100);
+    box-shadow: var(--shadow-md);
+  }
+  .modal-qr img { width: 100%; height: 100%; object-fit: contain; }
+  .modal-thanks {
+    background: var(--blue-50);
+    border: 1px solid var(--blue-100);
+    color: var(--blue-800);
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .modal-thanks strong { color: var(--blue-700); }
+
+  /* ============ Toast ============ */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translate(-50%, 100px);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    opacity: 0;
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 1100;
+    pointer-events: none;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* ============ Responsive ============ */
+  @media (min-width: 540px) {
+    .shell { padding: 36px 22px 60px; gap: 20px; }
+    .calc { padding: 30px 28px; }
+  }
+  @media (max-width: 480px) {
+    .donate-body { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    .donate-msg { text-align: center; }
+  }
+  @media (max-width: 360px) {
+    .results { grid-template-columns: 1fr; }
+    .coffee-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .blob, .badge .ping::after, .donate-head .avatar, .hero h1 .gradient,
+    .chip.featured::before, .progress .bar::after { animation: none !important; }
+    * { transition-duration: 0.01s !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="aurora">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+  <div class="blob b4"></div>
+</div>
+<div class="noise"></div>
+
+<div class="shell">
+
+  <!-- NAV -->
+  <nav class="glass nav">
+    <a class="brand" href="#" style="text-decoration:none;">
+      <img class="logo-img" src="assets/tct_logo.png" alt="ไทยช่วยไทย พลัส" />
+      <div class="txt">
+        <strong>เครื่องคำนวณ</strong>
+        <small>60/40 สูงสุด 200฿/วัน</small>
+      </div>
+    </a>
+    <button class="nav-cta" id="navCta">
+      <span class="coffee">☕</span>
+      <span>เลี้ยงกาแฟ</span>
+    </button>
+  </nav>
+
+  <!-- HERO -->
+  <header class="glass hero">
+    <span class="badge"><span class="ping"></span>โครงการรัฐ • ปี 2569</span>
+    <img class="logo-hero" src="assets/tct_logo.png" alt="ไทยช่วยไทย พลัส" />
+    <h1>เครื่องคำนวณสัดส่วน <span class="pill">60/40</span> ได้ทันที</h1>
+    <p class="sub">รัฐช่วยจ่าย 60% สูงสุด 200 บาท/วัน • พิมพ์ราคาแล้วดูผลลัพธ์ทันที พร้อมเช็คเพดานสิทธิ์การใช้</p>
+    <div class="stats">
+      <div class="stat"><span class="v">60%</span><span class="l">รัฐช่วยจ่าย</span></div>
+      <div class="stat"><span class="v">200฿</span><span class="l">เพดาน/วัน</span></div>
+      <div class="stat"><span class="v">333฿</span><span class="l">คุ้มสุด/วัน</span></div>
+    </div>
+  </header>
+
+  <!-- MAIN SPLIT -->
+  <div class="main-grid">
+
+    <!-- LEFT: Calculator + results + info -->
+    <div class="col-left">
+
+      <!-- Calculator -->
+      <section class="glass calc lift">
+        <div class="head">
+          <div class="ttl"><span class="ico">🧮</span>เครื่องคำนวณ</div>
+          <span class="pill">Real-time</span>
+        </div>
+
+        <label class="label" for="price">
+          <span class="dot"></span>
+          ราคาสินค้า / บริการ
+        </label>
+
+        <div class="input-row">
+          <span class="currency">฿</span>
+          <input
+            id="price"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="1"
+            placeholder="0"
+            autocomplete="off"
+          />
+          <button class="clear-btn" id="clearBtn" aria-label="ล้าง">✕</button>
+          <span class="unit">บาท</span>
+        </div>
+
+        <div class="chips" role="group" aria-label="ราคาด่วน">
+          <button class="chip" data-val="50">฿50</button>
+          <button class="chip" data-val="100">฿100</button>
+          <button class="chip" data-val="200">฿200</button>
+          <button class="chip featured" data-val="333.33">฿333.33 ⭐</button>
+          <button class="chip" data-val="500">฿500</button>
+        </div>
+      </section>
+
+      <!-- Results -->
+      <section class="results" aria-live="polite">
+        <div class="glass result-card you">
+          <div class="icon">👤</div>
+          <div class="tag">คุณจ่าย <span class="pct">40%</span></div>
+          <div class="amount"><span id="userAmt">0.00</span><span class="baht">฿</span></div>
+        </div>
+        <div class="glass result-card gov">
+          <div class="icon">🏛️</div>
+          <div class="tag">รัฐช่วย <span class="pct" id="govPctLabel">60%</span></div>
+          <div class="amount"><span id="govAmt">0.00</span><span class="baht">฿</span></div>
+        </div>
+      </section>
+
+      <!-- Total -->
+      <section class="glass total">
+        <div class="col">
+          <span class="label-small">ราคาเต็มสินค้า</span>
+          <span class="total-amt"><span id="totalAmt">0.00</span> ฿</span>
+        </div>
+        <div class="col save" style="text-align:right; align-items:flex-end;">
+          <span class="label-small">ประหยัดได้</span>
+          <span class="total-amt"><span id="saveAmt">0.00</span> ฿</span>
+        </div>
+      </section>
+
+      <!-- Progress -->
+      <section class="glass progress-wrap">
+        <div class="progress-head">
+          <span class="ttl"><span class="ico">🎯</span>เพดานรัฐช่วย/วัน</span>
+          <span class="meta"><strong id="capUsed">0</strong> / 200 ฿</span>
+        </div>
+        <div class="progress" id="progress">
+          <div class="bar" id="progressBar"></div>
+        </div>
+        <div class="alert" id="alert">
+          <span class="ic" id="alertIcon">ℹ️</span>
+          <span id="alertText"></span>
+        </div>
+      </section>
+
+    </div><!-- /col-left -->
+
+    <!-- RIGHT: Info + Donate -->
+    <div class="col-right">
+
+      <!-- Info -->
+      <section class="glass info lift">
+        <h3><span class="bar"></span>วิธีคำนวณ</h3>
+        <ul>
+          <li><span class="num">1</span><span>ประชาชนจ่าย <strong>40%</strong> ของราคาสินค้า</span></li>
+          <li><span class="num">2</span><span>รัฐช่วยจ่าย <strong>60%</strong> ของราคาสินค้า</span></li>
+          <li><span class="num">3</span><span>รัฐช่วยสูงสุด <strong>200 บาท/วัน</strong> ส่วนเกินคุณจ่ายเอง</span></li>
+          <li class="star"><span class="num">★</span><span>ใช้สิทธิ์คุ้มสุดที่ราคา <strong>333.33 บาท/วัน</strong></span></li>
+        </ul>
+      </section>
+
+      <!-- Donate -->
+      <section class="glass donate lift" id="donateCard">
+        <div class="donate-head">
+          <div class="avatar">☕</div>
+          <div class="meta">
+            <h4>เลี้ยงกาแฟผู้พัฒนา</h4>
+            <p>ถ้าเครื่องคำนวณนี้มีประโยชน์ ขอแรงสนับสนุนเล็กๆ น้อยๆ ครับ 💙</p>
+          </div>
+        </div>
+        <div class="donate-body">
+          <div class="qr-tile" id="qrTile" role="button" tabindex="0" aria-label="ขยาย QR สแกนจ่าย">
+            <img src="assets/promptpay-qr.jpg" alt="PromptPay QR" />
+            <div class="zoom-ic">⤢</div>
+          </div>
+          <div class="donate-msg">
+            <p>สแกน <strong>PromptPay</strong> ผ่านแอปธนาคาร เพื่อสนับสนุนตามใจ ขอบคุณมากครับ 🙏</p>
+            <button class="open-qr-btn" id="openQrBtn">
+              <span>เปิด QR ขนาดใหญ่</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+        <div class="coffee-grid">
+          <button class="coffee-chip" data-amt="20">
+            <span class="em">☕</span>
+            <span>กาแฟ 1 แก้ว</span>
+            <span class="amt">฿20</span>
+          </button>
+          <button class="coffee-chip" data-amt="50">
+            <span class="em">🍰</span>
+            <span>กาแฟ+เค้ก</span>
+            <span class="amt">฿50</span>
+          </button>
+          <button class="coffee-chip" data-amt="100">
+            <span class="em">🍕</span>
+            <span>ข้าวเย็น</span>
+            <span class="amt">฿100</span>
+          </button>
+        </div>
+      </section>
+
+    </div><!-- /col-right -->
+  </div><!-- /main-grid -->
+
+  <p class="footer">
+    เครื่องมือคำนวณเพื่อการศึกษา • ตรวจสอบเงื่อนไขจริงจาก
+    <a href="#" onclick="return false">ภาครัฐ</a> อีกครั้ง<br/>
+    Made with 💙 in Thailand
+  </p>
+
+</div>
+
+<!-- QR MODAL -->
+<div class="modal" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <button class="modal-close" id="modalClose" aria-label="ปิด">✕</button>
+    <h3 id="modalTitle">☕ ขอบคุณที่สนับสนุน</h3>
+    <p class="muted">สแกน PromptPay เพื่อเลี้ยงกาแฟผู้พัฒนา</p>
+    <div class="modal-qr">
+      <img src="assets/promptpay-qr.jpg" alt="PromptPay QR ขนาดใหญ่" />
+    </div>
+    <div class="modal-thanks">
+      ทุกการสนับสนุนช่วยให้เครื่องมือนี้พัฒนาต่อได้ <strong>ขอบคุณจากใจครับ 🙏</strong>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">คัดลอกแล้ว ✓</div>
+
+<script>
+  const CAP = 200;
+  const GOV_RATE = 0.60;
+
+  const $ = (id) => document.getElementById(id);
+  const priceEl   = $('price');
+  const userAmt   = $('userAmt');
+  const govAmt    = $('govAmt');
+  const govPctLbl = $('govPctLabel');
+  const totalAmt  = $('totalAmt');
+  const saveAmt   = $('saveAmt');
+  const bar       = $('progressBar');
+  const progress  = $('progress');
+  const capUsed   = $('capUsed');
+  const alertBox  = $('alert');
+  const alertText = $('alertText');
+  const alertIcon = $('alertIcon');
+  const clearBtn  = $('clearBtn');
+
+  const fmt = (n) =>
+    n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // Animated counter
+  const counters = new Map();
+  function animateTo(el, targetStr) {
+    const target = parseFloat(targetStr.replace(/,/g, '')) || 0;
+    const prev = counters.get(el) ?? 0;
+    if (Math.abs(target - prev) < 0.01) {
+      el.textContent = fmt(target);
+      counters.set(el, target);
+      return;
+    }
+    const start = prev;
+    const duration = 320;
+    const t0 = performance.now();
+    function tick(now) {
+      const t = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const v = start + (target - start) * eased;
+      el.textContent = fmt(v);
+      if (t < 1) requestAnimationFrame(tick);
+      else counters.set(el, target);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function calc() {
+    const raw = parseFloat(priceEl.value);
+    const price = isNaN(raw) || raw < 0 ? 0 : raw;
+
+    const govIdeal = price * GOV_RATE;
+    const gov = Math.min(govIdeal, CAP);
+    const user = price - gov;
+
+    animateTo(userAmt,  fmt(user));
+    animateTo(govAmt,   fmt(gov));
+    animateTo(totalAmt, fmt(price));
+    animateTo(saveAmt,  fmt(gov));
+
+    const realPct = price > 0 ? (gov / price) * 100 : 60;
+    govPctLbl.textContent = realPct >= 59.99 ? '60%' : realPct.toFixed(1) + '%';
+
+    const usedPct = Math.min((gov / CAP) * 100, 100);
+    bar.style.width = usedPct + '%';
+    capUsed.textContent = Math.round(gov);
+
+    progress.classList.toggle('capped', govIdeal >= CAP);
+    clearBtn.classList.toggle('show', priceEl.value !== '');
+
+    if (price <= 0) {
+      hideAlert();
+    } else if (govIdeal > CAP) {
+      const over = price - (CAP / GOV_RATE);
+      showAlert(
+        'warn',
+        'ℹ️',
+        `เกินเพดานแล้ว! รัฐช่วยถึงเพดาน 200 บาท ส่วนที่เกินจากราคา 333.33 บาท คุณต้องจ่ายเต็ม (เกิน ${fmt(over)} บาท)`
+      );
+    } else if (govIdeal >= CAP * 0.95) {
+      showAlert('info', '💡', 'ใกล้ถึงเพดานแล้ว — ราคา 333.33 บาท ใช้สิทธิ์ได้คุ้มสุด');
+    } else {
+      hideAlert();
+    }
+  }
+  function showAlert(type, ic, msg) {
+    alertBox.className = 'alert show ' + type;
+    alertIcon.textContent = ic;
+    alertText.textContent = msg;
+  }
+  function hideAlert() { alertBox.className = 'alert'; }
+
+  // Chips
+  document.querySelectorAll('.chip').forEach((c) => {
+    c.addEventListener('click', () => {
+      priceEl.value = c.dataset.val;
+      priceEl.focus();
+      calc();
+    });
+  });
+
+  // Clear
+  clearBtn.addEventListener('click', () => {
+    priceEl.value = '';
+    priceEl.focus();
+    calc();
+  });
+
+  priceEl.addEventListener('input', calc);
+
+  // ===== Modal =====
+  const modal = $('qrModal');
+  const openModal = () => {
+    modal.classList.add('show');
+    document.body.style.overflow = 'hidden';
+  };
+  const closeModal = () => {
+    modal.classList.remove('show');
+    document.body.style.overflow = '';
+  };
+  $('navCta').addEventListener('click', openModal);
+  $('openQrBtn').addEventListener('click', openModal);
+  $('qrTile').addEventListener('click', openModal);
+  $('qrTile').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(); }
+  });
+  $('modalClose').addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal.classList.contains('show')) closeModal();
+  });
+
+  // ===== Coffee chips → open modal + toast =====
+  const toast = $('toast');
+  let toastTimer;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+  document.querySelectorAll('.coffee-chip').forEach((c) => {
+    c.addEventListener('click', () => {
+      showToast(`เปิด QR สำหรับ ฿${c.dataset.amt} ☕`);
+      openModal();
+    });
+  });
+
+  // Initialize
+  calc();
+</script>
+</body>
+</html>
